@@ -1,4 +1,4 @@
-// Dadi ki Kahani kit — the story player. window.STORY (written by dadi_kahani/timeline.py) is fully timed:
+// Dadi ki Kahani kit — the story player. window.STORY (written by toonreel/timeline.py) is fully timed:
 //   { fps, dur, brand, title, moral, lines: [{start, end, who, text, kind, env: [mouth 0..1 at fps]}],
 //     scenes: [{start, end, bg, time, enter: "glow"|"fade", cast: [{id, type, x, on, perch, face, mood, scale}],
 //               beats: [{t, dur, who, do, ...}], cams: [{t, mode: wide|mid|close, focus: [ids]}]}] }

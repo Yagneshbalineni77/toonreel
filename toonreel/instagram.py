@@ -14,7 +14,7 @@ Credentials come from .env (never printed):  IG_ACCESS_TOKEN, IG_USER_ID,
   IG_API_HOST = graph.instagram.com (Instagram Login, default) | graph.facebook.com (Facebook Login), IG_API_VERSION.
 Setup guide: docs/INSTAGRAM_SETUP.md
 
-CLI (python -m dadi_kahani.instagram …):
+CLI (python -m toonreel.instagram …):
   check                                   verify the token + account, show the daily publishing quota
   post  <video> [--caption T | --caption-file F] [--cover-at S] [--live]
   queue add <video> [--caption …] [--at "YYYY-MM-DD HH:MM" | --next-slot]   (slots: IG_SLOTS="10:00,18:00")
@@ -345,7 +345,7 @@ def _caption(a) -> str:
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="python -m dadi_kahani.instagram", description="Instagram Reels publisher")
+    ap = argparse.ArgumentParser(prog="python -m toonreel.instagram", description="Instagram Reels publisher")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     sub.add_parser("refresh")

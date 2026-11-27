@@ -1,6 +1,6 @@
 """Draw every frame of the reel in headless Chrome (the kit page + the timed STORY), in parallel workers, each
 writing one H.264 segment; then join them losslessly. Deterministic in t, so the split is exact.
-Worker: python -m dadi_kahani.render <track.json> <first> <last> <out.mp4>"""
+Worker: python -m toonreel.render <track.json> <first> <last> <out.mp4>"""
 from __future__ import annotations
 
 import json
@@ -56,7 +56,7 @@ def render(track: Path, out: Path, workers: int | None = None) -> Path:
         f.unlink()
     cuts = [round(n * i / workers) for i in range(workers + 1)]
     t0 = time.time()
-    procs = [subprocess.Popen([sys.executable, "-m", "dadi_kahani.render", str(track), str(cuts[i]), str(cuts[i + 1]),
+    procs = [subprocess.Popen([sys.executable, "-m", "toonreel.render", str(track), str(cuts[i]), str(cuts[i + 1]),
                                str(work / f"seg{i:02d}.mp4")], cwd=str(KIT.parent.parent))
              for i in range(workers)]
     bad = [i for i, p in enumerate(procs) if p.wait()]

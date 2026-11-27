@@ -1,6 +1,6 @@
 # Instagram auto-posting — one-time setup (≈ 30–45 min)
 
-Our uploader (`python -m dadi_kahani.instagram`) posts Reels through Meta's **official Instagram API with Instagram Login**.
+Our uploader (`python -m toonreel.instagram`) posts Reels through Meta's **official Instagram API with Instagram Login**.
 You need: an Instagram **professional** account, a Facebook login, a free **Meta developer** account, and one Meta **app**.
 No Facebook Page, no Business Manager, no App Review (the app stays in Development mode and posts to your own account).
 
@@ -37,21 +37,21 @@ IG_SLOTS=10:00,18:00
 
 ## 6. Test
 ```
-venv\Scripts\python -m dadi_kahani.instagram check                     # shows the account + today's posting quota
-venv\Scripts\python -m dadi_kahani.instagram post some_video.mp4 --caption "test"          # dry run
-venv\Scripts\python -m dadi_kahani.instagram post some_video.mp4 --caption "test" --live   # really posts
+venv\Scripts\python -m toonreel.instagram check                     # shows the account + today's posting quota
+venv\Scripts\python -m toonreel.instagram post some_video.mp4 --caption "test"          # dry run
+venv\Scripts\python -m toonreel.instagram post some_video.mp4 --caption "test" --live   # really posts
 ```
 
 ## Daily use
 ```
-python -m dadi_kahani.instagram queue add ep05.mp4 --caption-file ep05.caption.txt   # takes the next free slot
-python -m dadi_kahani.instagram queue list
-python -m dadi_kahani.instagram queue run --live                                     # keeps running, posts when due
+python -m toonreel.instagram queue add ep05.mp4 --caption-file ep05.caption.txt   # takes the next free slot
+python -m toonreel.instagram queue list
+python -m toonreel.instagram queue run --live                                     # keeps running, posts when due
 ```
-Windows Task Scheduler alternative: run `python -m dadi_kahani.instagram queue run --live --once` every 15 minutes.
+Windows Task Scheduler alternative: run `python -m toonreel.instagram queue run --live --once` every 15 minutes.
 
 ## Notes
-- The token lasts **60 days**: run `python -m dadi_kahani.instagram refresh` once a month and put the new token in `.env`.
+- The token lasts **60 days**: run `python -m toonreel.instagram refresh` once a month and put the new token in `.env`.
 - Instagram allows **100 API posts per 24 h** per account; `check` shows the usage.
 - Reels: 3 s – 15 min, 9:16; the uploader converts anything off-spec (bitrate, codec, fps, size) automatically.
 - If the app's token page asks for a Facebook Page, you are in the wrong flow: use **"API setup with Instagram login"**,

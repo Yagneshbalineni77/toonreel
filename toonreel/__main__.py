@@ -1,9 +1,9 @@
-"""Dadi ki Kahani — prompt or bulk -> finished reels -> Instagram.
+"""ToonReel — prompt or bulk -> finished animated reels -> Instagram. (Preset: Dadi ki Kahani.)
 
-  python -m dadi_kahani make --prompt "बंदर और मगरमच्छ की कहानी"      one reel (story -> voice -> music -> frames -> mix -> QA)
-  python -m dadi_kahani make --ep output/eps/<dir>          redo the stages after editing story.json
-  python -m dadi_kahani bulk --n 5 [--queue]                            new tales nobody has made yet, one after another
-  python -m dadi_kahani post <ep_dir> [--live] | --queue                post now (dry run without --live) or queue a slot
+  python -m toonreel make --prompt "बंदर और मगरमच्छ की कहानी"      one reel (story -> voice -> music -> frames -> mix -> QA)
+  python -m toonreel make --ep output/eps/<dir>          redo the stages after editing story.json
+  python -m toonreel bulk --n 5 [--queue]                            new tales nobody has made yet, one after another
+  python -m toonreel post <ep_dir> [--live] | --queue                post now (dry run without --live) or queue a slot
 
 Every stage is cached in the episode folder; rerun the same command to resume. report.json lists what was checked."""
 from __future__ import annotations
@@ -106,7 +106,7 @@ def make(prompt: str | None, ep: Path | None, secs: int, workers: int | None) ->
         errs = S.check(st)
         if errs:
             raise SystemExit("story.json breaks the rules:\n- " + "\n- ".join(errs))
-    log.info("[dadi] %s — %s (%s)", ep.name, st["title_hi"], st.get("source", ""))
+    log.info("[toonreel] %s — %s (%s)", ep.name, st["title_hi"], st.get("source", ""))
     lines = [{"who": L["who"], "text": L["text"].strip(), "tone": L.get("tone", "")} for sc in st["scenes"] for L in sc["lines"]]
     voiced = V.voice(lines, ep / "voice", FPS)
     track = T.build(st, voiced, FPS)
@@ -114,7 +114,7 @@ def make(prompt: str | None, ep: Path | None, secs: int, workers: int | None) ->
     log.info("  [timeline] %.1f s, %d lines, %d scenes", track["dur"], len(track["lines"]), len(track["scenes"]))
     score = MU.score(track, st.get("music", ""), ep / "music")
     pic = R.render(ep / "track.json", ep / "picture.mp4", workers)
-    final = ep / f"Dadi_ki_Kahani_{_slug(st.get('title_en', 'kahani'))}.mp4"
+    final = ep / f"reel_{_slug(st.get('title_en', 'kahani'))}.mp4"
     M.mix(track, ep / "voice", score, pic, final)
     (ep / "caption.txt").write_text(caption(st), encoding="utf-8")
     review = qa(ep, track, final)
@@ -125,12 +125,12 @@ def make(prompt: str | None, ep: Path | None, secs: int, workers: int | None) ->
     reg = [r for r in _reg() if r["dir"] != ep.name] + [{"dir": ep.name, "title_hi": st["title_hi"], "title_en": st.get("title_en"),
                                                          "made": dt.datetime.now().isoformat(timespec="minutes"), "posted": None}]
     _reg_save(reg)
-    log.info("[dadi] DONE %s  qa_ok=%s issues=%d", final, review.get("ok"), len(review.get("issues") or []))
+    log.info("[toonreel] DONE %s  qa_ok=%s issues=%d", final, review.get("ok"), len(review.get("issues") or []))
     return ep
 
 
 def _video(ep: Path) -> Path:
-    vids = sorted(ep.glob("Dadi_ki_Kahani_*.mp4"))
+    vids = sorted(ep.glob("reel_*.mp4"))
     vids = [v for v in vids if not v.name.endswith(".ig.mp4")]
     if not vids:
         raise SystemExit(f"no finished reel in {ep}")
@@ -143,7 +143,7 @@ def post(ep: Path, live: bool, queue: bool) -> None:
     vid, cap = _video(ep), (ep / "caption.txt").read_text(encoding="utf-8")
     if queue:
         item = IG.queue_add(vid, cap)
-        log.info("[dadi] queued for %s", item.get("at"))
+        log.info("[toonreel] queued for %s", item.get("at"))
         return
     res = IG.post(vid, cap, live=live, cover_at=2.0)
     if live and res.get("permalink"):
@@ -152,14 +152,14 @@ def post(ep: Path, live: bool, queue: bool) -> None:
             if r["dir"] == ep.name:
                 r["posted"] = res["permalink"]
         _reg_save(reg)
-    log.info("[dadi] %s", res)
+    log.info("[toonreel] %s", res)
 
 
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     for h in logging.getLogger().handlers:
         h.stream.reconfigure(encoding="utf-8") if hasattr(h.stream, "reconfigure") else None
-    ap = argparse.ArgumentParser(prog="python -m dadi_kahani")
+    ap = argparse.ArgumentParser(prog="python -m toonreel")
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("make")
     m.add_argument("--prompt")
@@ -183,13 +183,13 @@ def main(argv=None) -> int:
     elif a.cmd == "bulk":
         done = [f"{r['title_hi']} ({r.get('title_en')})" for r in _reg()]
         for i, idea in enumerate(S.ideas(a.n, done), 1):
-            log.info("[dadi] bulk %d/%d: %s", i, a.n, idea[:120])
+            log.info("[toonreel] bulk %d/%d: %s", i, a.n, idea[:120])
             try:
                 ep = make(idea, None, a.secs, a.workers)
                 if a.queue:
                     post(ep, live=False, queue=True)
             except Exception as exc:  # noqa: BLE001  one failed tale must not stop the batch
-                log.error("[dadi] bulk %d failed: %s", i, exc)
+                log.error("[toonreel] bulk %d failed: %s", i, exc)
     elif a.cmd == "post":
         post(a.ep, a.live, a.queue)
     return 0
