@@ -13,9 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from google.genai import types
-
-from . import gemini as llm
+from . import ai
 
 log = logging.getLogger("dadi")
 VOICE = "Gacrux"
@@ -41,14 +39,8 @@ def _norm(s: str) -> str:
     return "".join(ch for ch in s if ch.isalnum())
 
 
-def heard(wav: Path) -> str:
-    def call():
-        r = llm.client().models.generate_content(model=llm.LISTEN_MODEL, contents=[
-            types.Part.from_bytes(data=wav.read_bytes(), mime_type="audio/wav"),
-            "Transcribe this Hindi speech exactly, in Devanagari. Return only the words."],
-            config=types.GenerateContentConfig(temperature=0))
-        return (r.text or "").strip()
-    return llm._retry(call, what="listen")
+def heard(wav: Path) -> str | None:
+    return ai.listen(wav)
 
 
 def _close(a: str, b: str) -> bool:
@@ -76,23 +68,27 @@ def envelope(a: np.ndarray, fps: int) -> list[float]:
 
 def _one(line: dict, out: Path) -> dict:
     direction = BASE + (CHAR if line["who"] != "dadi" else "") + (line.get("tone") or "")
-    key = hashlib.sha1(f"{VOICE}|{direction}|{line['text']}".encode()).hexdigest()[:14]
+    src = (f"{ai.engine()}|{direction}|{line['text']}|{ai.pitch_filter(line['who'])}" if ai.zero()
+           else f"{VOICE}|{direction}|{line['text']}")     # Gemini keys unchanged, so old takes stay cached
+    key = hashlib.sha1(src.encode()).hexdigest()[:14]
     wav, meta = out / f"{key}.wav", out / f"{key}.json"
     if wav.exists() and meta.exists():
         return json.loads(meta.read_text(encoding="utf-8"))
     raw = out / f"{key}.24k.wav"
     best = None
     for attempt in range(3):
-        llm.tts(VOICE, direction if attempt < 2 else BASE, line["text"], raw)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-ar", str(SR), "-ac", "1", str(wav)], check=True)
+        ai.tts(line["who"], VOICE, direction if attempt < 2 else BASE, line["text"], raw)
+        af = ai.pitch_filter(line["who"])
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw)] + (["-af", af] if af else []) +
+                       ["-ar", str(SR), "-ac", "1", str(wav)], check=True)
         a = _read(wav)
         nz = np.flatnonzero(np.abs(a) > 0.012)
         a = a[max(0, nz[0] - int(0.04 * SR)): nz[-1] + int(0.10 * SR)] if nz.size else a
         _write(wav, a)
         h = heard(wav)
-        ok = _close(h, line["text"])
+        ok = None if h is None else _close(h, line["text"])
         best = {"text": line["text"], "heard": h, "verified": ok, "dur": round(len(a) / SR, 3), "file": wav.name}
-        if ok:
+        if ok or ok is None:              # None: no checker available, take accepted unchecked
             break
         log.info("  [voice] re-voicing (heard %r)", h[:60])
     raw.unlink(missing_ok=True)
@@ -108,7 +104,7 @@ def voice(lines: list[dict], out: Path, fps: int = 30) -> list[dict]:
     for L, r in zip(lines, res):
         L.update(r)
         L["env"] = envelope(_read(out / r["file"]), fps)
-    bad = [L["text"] for L in lines if not L["verified"]]
+    bad = [L["text"] for L in lines if L["verified"] is False]
     if bad:
         log.warning("  [voice] %d line(s) not verified after 3 tries: %s", len(bad), bad)
     return lines

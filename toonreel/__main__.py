@@ -59,7 +59,7 @@ def qa(ep: Path, track: dict, video: Path) -> dict:
     """A frame at the middle of every line -> a contact sheet -> a vision review (advisory; logged in report.json)."""
     import subprocess
     from PIL import Image
-    from . import gemini as llm
+    from . import ai
     shots = ep / "qa"
     shots.mkdir(exist_ok=True)
     times = [round((L["start"] + L["end"]) / 2, 2) for L in track["lines"]] + [round(track["dur"] - 1.2, 2)]
@@ -76,13 +76,13 @@ def qa(ep: Path, track: dict, video: Path) -> dict:
     sheet.save(sp, quality=85)
     lines = "\n".join(f"{i + 1}. [{L['who']}] {L['text']}" for i, L in enumerate(track["lines"])) + f"\n{len(times)}. (end card)"
     try:
-        r = llm.ask_json([llm.types.Part(text=(
+        r = ai.ask_json((
             "These are frames (left to right, top to bottom) from an animated Hindi children's story reel, one per "
             "narration line:\n" + lines + "\n\nCheck each frame like a careful editor: is any character cut off by "
             "the frame edge or floating oddly, characters overlapping badly, the caption unreadable or overlapping a "
             "face, an empty or broken frame, a picture that clearly does not fit its line, or Hindi text that is "
             "garbled? Ignore the simple flat cartoon style. Return JSON {\"ok\": true|false, \"issues\": "
-            "[{\"frame\": n, \"problem\": \"...\"}]} — only real, visible problems."))],
+            "[{\"frame\": n, \"problem\": \"...\"}]} — only real, visible problems."),
             images=[sp.read_bytes()], model=S.PRO, temperature=0, what="qa")
     except Exception as exc:  # noqa: BLE001
         r = {"ok": None, "issues": [], "error": str(exc)[:200]}
@@ -118,8 +118,10 @@ def make(prompt: str | None, ep: Path | None, secs: int, workers: int | None) ->
     M.mix(track, ep / "voice", score, pic, final)
     (ep / "caption.txt").write_text(caption(st), encoding="utf-8")
     review = qa(ep, track, final)
+    from . import ai
     report = {"title": st["title_hi"], "video": final.name, "duration": track["dur"],
-              "voice_unverified": [L["text"] for L in voiced if not L.get("verified")], "music": bool(score), "qa": review}
+              "mode": "zero" if ai.zero() else "gemini",
+              "voice_unverified": [L["text"] for L in voiced if L.get("verified") is False], "music": bool(score), "qa": review}
     (ep / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     llm.save_usage(ep / "usage.json")
     reg = [r for r in _reg() if r["dir"] != ep.name] + [{"dir": ep.name, "title_hi": st["title_hi"], "title_en": st.get("title_en"),
@@ -160,6 +162,7 @@ def main(argv=None) -> int:
     for h in logging.getLogger().handlers:
         h.stream.reconfigure(encoding="utf-8") if hasattr(h.stream, "reconfigure") else None
     ap = argparse.ArgumentParser(prog="python -m toonreel")
+    ap.add_argument("--zero", action="store_true", help="zero-cost mode: Ollama + local TTS + synth music (see README)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("make")
     m.add_argument("--prompt")
@@ -176,6 +179,9 @@ def main(argv=None) -> int:
     p.add_argument("--live", action="store_true")
     p.add_argument("--queue", action="store_true")
     a = ap.parse_args(argv)
+    if a.zero:
+        import os
+        os.environ["TOONREEL_MODE"] = "zero"
     if a.cmd == "make":
         if not (a.prompt or a.ep):
             ap.error("give --prompt or --ep")

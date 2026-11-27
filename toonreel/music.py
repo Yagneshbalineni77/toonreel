@@ -7,7 +7,9 @@ from pathlib import Path
 
 from google.genai import types
 
+from . import ai
 from . import gemini as llm
+from . import synth
 
 log = logging.getLogger("dadi")
 MODELS = [llm.MUSIC_MODEL, "lyria-3.5"]
@@ -29,6 +31,8 @@ def brief(track: dict, mood: str) -> str:
 
 
 def score(track: dict, mood: str, out: Path) -> Path | None:
+    if ai.zero():
+        return synth.score(track, out)
     out.mkdir(parents=True, exist_ok=True)
     dest = out / "score.mp3"
     if dest.exists():

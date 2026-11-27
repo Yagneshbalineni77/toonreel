@@ -1,0 +1,5 @@
+# Zero-cost mode (python -m toonreel --zero ...), on top of requirements.txt. Also install Ollama: https://ollama.com
+piper-tts>=1.3
+faster-whisper>=1.0
+# optional, more natural voice (ZERO_TTS=chatterbox, ~3 GB of weights on first use):
+# chatterbox-tts

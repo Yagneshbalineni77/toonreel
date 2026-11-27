@@ -1,6 +1,6 @@
 # ToonReel
 
-**Animated story reels for about a dollar each, without a GPU or a video-generation model.**
+**Animated story reels without a GPU or a video-generation model: ₹0 fully local, or about ₹30 a reel with Gemini.**
 
 Type a story idea and get back a finished 9:16 cartoon reel with talking characters, a narrator's voice, lip-sync,
 an original music score, captions, a moral card, and an Instagram caption. You can post it automatically if you like.
@@ -12,27 +12,29 @@ python -m toonreel make --prompt "The hare and the tortoise"
 # -> output/eps/<date>_the_hare_and_the_tortoise/reel_the_hare_and_the_tortoise.mp4   (1080×1920, ~60–90 s)
 ```
 
-## Why it costs almost nothing
+## Two modes: ₹0 or ~₹30 a reel
 
-AI video models (Veo, Sora, Kling…) charge per second of video, roughly **$0.10–0.50 per second**, and they still
-get characters, hands and text wrong. A 70-second reel costs **$7–35**, plus retakes.
+AI video models (Veo, Sora, Kling…) charge per second of video, roughly **$0.10–0.50 per second**, and they still get
+characters, hands and text wrong. A 70-second reel costs **₹600–3,000**, plus retakes.
 
-ToonReel doesn't generate pixels with AI. It splits the job differently:
+ToonReel doesn't generate pixels with AI. The AI only decides **what happens** (a JSON script); a hand-built vector
+animation kit decides **how it looks**, and every frame is drawn on your own CPU for ₹0. Characters stay on-model,
+nothing melts, and text is always crisp.
 
-| Job | Who does it | Cost |
+| Step | **Zero-cost mode** (`--zero`) | **Gemini mode** (default) |
 |---|---|---|
-| Write the story **as data**: who's on stage, what they do on each line, where the camera is | an LLM (Gemini) | ~$0.80 |
-| Voice every line, then listen back and re-record mistakes | Gemini TTS + a transcription check | ~$0.10 |
-| Original background score timed to the scenes | Lyria (music model) | ~$0.10 |
-| **Draw every frame**: characters, sets, animation, camera, captions | **code** (SVG in headless Chrome on your CPU) | **$0** |
-| Mix, loudness, encode | ffmpeg | $0 |
-| QA: one frame per line, checked by a vision model | Gemini | ~$0.02 |
+| Write the story as data | Ollama, a local LLM (e.g. `gemma3:12b`) | Gemini 3.1 Pro, ~₹13–20 |
+| Voice every line | Piper or Chatterbox, open-source TTS running locally | Gemini TTS, ~₹4 |
+| Listen back and re-record mistakes | faster-whisper, local | Gemini Flash, ~₹0.3 |
+| Background music | composed in code (`synth.py`) | Lyria, ~₹7 |
+| QA (one frame per line) | Ollama vision model | Gemini, ~₹3 |
+| **Draw every frame, mix, encode** | **your CPU, ₹0** | **your CPU, ₹0** |
+| **Total per reel** | **₹0** | **≈ ₹27–35** |
 
-**≈ $1 per reel (about ₹80), mostly the story writer's reasoning.** Set a Flash model as the writer and it drops
-a lot further. Each episode's `usage.json` shows the tokens actually used.
-
-The AI only decides **what happens** (a JSON script). A hand-built vector animation kit decides **how it looks**,
-so characters stay on-model, nothing melts, text is always crisp, and any frame can be re-drawn exactly.
+Gemini mode gives the more natural voice (a directed grandmother who acts every character) and an orchestral
+score. Zero mode runs offline, has no bills, and has no limits. Gemini-mode prices are from Google's
+[pricing page](https://aistudio.google.com/docs/pricing) (Nov 2026); each episode's `usage.json` shows the tokens a
+reel really used.
 
 ## What's in a reel
 
@@ -63,13 +65,60 @@ cp .env.example .env             # then put your GEMINI_API_KEY in .env
 python -m toonreel make --prompt "The clever crow and the pot of water"
 ```
 
+No API key, or want ₹0? Use **zero-cost mode** below.
+
 A reel takes about **10 minutes** on a normal laptop: story ~2 min, voice ~1, music ~1, drawing frames ~3–5
 (4 parallel workers), QA ~1.
+
+## Zero-cost mode: everything on your own machine (₹0)
+
+Install the free, open-source pieces once:
+
+1. **Ollama** (the local LLM that writes the story): download it from **https://ollama.com**, then pull a model:
+   ```bash
+   ollama pull gemma3:12b        # good Hindi; needs ~10 GB RAM
+   ollama pull gemma3:4b         # lighter (8 GB RAM laptops); set OLLAMA_MODEL=gemma3:4b in .env
+   ```
+   Other models that write good Hindi also work (Qwen, Llama…); set `OLLAMA_MODEL`. Gemma 3 can also see images, so it
+   does the QA check too.
+2. **The local voice and listen-back check:**
+   ```bash
+   pip install -r requirements-zero.txt          # piper-tts + faster-whisper
+   ```
+3. **A Hindi Piper voice** (2 files, ~60 MB) from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN)
+   into a `voices/` folder:
+   ```bash
+   mkdir voices
+   curl -L -o voices/hi_IN-priyamvada-medium.onnx      https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx
+   curl -L -o voices/hi_IN-priyamvada-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx.json
+   ```
+   Also available: `pratham` and `rohan` (male voices). Point `PIPER_VOICE` at the one you want.
+
+Then make reels exactly as before, adding `--zero`:
+
+```bash
+python -m toonreel --zero make --prompt "चालाक लोमड़ी और कौआ"
+python -m toonreel --zero bulk --n 5
+```
+
+**A more natural voice (optional):** [Chatterbox](https://github.com/resemble-ai/chatterbox), an open-source model
+that speaks Hindi among 23 languages. Run `pip install chatterbox-tts` and set `ZERO_TTS=chatterbox`. It downloads
+its weights (~3 GB) on first use and is slower on a CPU than Piper. `CHATTERBOX_VOICE=my_voice.wav` makes it speak
+like a reference clip; use only a voice you have the right to use.
+
+How zero mode differs from Gemini mode:
+- **Voice:** one voice reads every line, and characters get their own voice from a pitch shift (the mouse higher,
+  the lion lower). Gemini mode acts each character with direction instead.
+- **Music:** a gentle pentatonic lullaby composed in code from the scene timings, instead of Lyria's full score.
+- **Story quality:** depends on the model. A small local model needs more repair rounds; the validator still
+  guarantees that only what the kit can draw reaches the screen.
+- **Speed:** a 12B model on a CPU takes a few minutes per story draft. A GPU makes Ollama much faster but isn't required.
 
 ## Commands
 
 ```bash
 python -m toonreel make --prompt "..."               # one reel from an idea (any language for the prompt)
+python -m toonreel --zero make --prompt "..."        # the same, ₹0, fully local
 python -m toonreel make --prompt "..." --secs 75     # aim longer or shorter (default 65 s)
 python -m toonreel make --ep output/eps/<folder>     # re-make after hand-editing story.json
 python -m toonreel bulk --n 5                        # 5 new tales you haven't made yet
@@ -85,16 +134,19 @@ Every stage is cached in the episode folder. If something fails, run the same co
 ## How it works
 
 ```
-prompt ─► story.json ─► voice/*.wav ─► track.json ─► music/score.mp3 ─► picture.mp4 ─► final .mp4 ─► Instagram
-           (LLM)        (TTS + check)   (timeline)     (Lyria)          (Chrome, CPU)   (mix + QA)
+prompt ─► story.json ─► voice/*.wav ─► track.json ─► music ─► picture.mp4 ─► final .mp4 ─► Instagram
+           (LLM)        (TTS + check)   (timeline)   (Lyria /   (Chrome, CPU)   (mix + QA)
+                                                      synth)
 ```
+
+`toonreel/ai.py` is the one switch: each AI step goes to Gemini or to the local tool.
 
 | Step | File | What happens |
 |---|---|---|
 | Story | `toonreel/story.py` | The LLM writes scenes, lines, cast, timed actions per line and camera framing, **only from what the kit can draw**. A validator checks every field. Mistakes go back for up to 3 repair rounds, then anything still invalid is dropped. |
 | Voice | `toonreel/voice.py` | Gemini TTS with a directed delivery. Each line is listened to, compared with the script, and re-voiced if needed. A mouth curve is computed per frame. |
 | Timeline | `toonreel/timeline.py` | Line lengths become absolute times for every action, camera move and scene change. |
-| Music | `toonreel/music.py` | One instrumental cue, briefed with the exact scene timings. |
+| Music | `toonreel/music.py`, `synth.py` | One instrumental cue (Lyria) briefed with the exact scene timings, or in zero mode a lullaby composed in code from those timings. |
 | Frames | `toonreel/render.py` + `kit/` | `kit/kahani.html` loads in headless Chrome with the timeline injected. `frame(t)` is deterministic, so N workers each draw a slice and ffmpeg joins them losslessly. |
 | Mix | `toonreel/mix.py` | Voice plus music ducked under the voice, normalised to −14 LUFS with a peak limiter. |
 | QA + caption | `toonreel/__main__.py` | A contact sheet of one frame per line goes to a vision review; then `caption.txt` and `report.json` are written. |
@@ -133,7 +185,7 @@ Everything that makes it *Dadi ki Kahani* sits in a few places, so you can make 
 | Change | Where |
 |---|---|
 | Storyteller, language, tone, length, story rules | `BRIEF` in `toonreel/story.py` |
-| Voice and its direction | `VOICE`, `BASE` in `toonreel/voice.py` (any Gemini TTS voice) |
+| Voice and its direction | `VOICE`, `BASE` in `toonreel/voice.py` (any Gemini TTS voice); zero mode: `PIPER_VOICE`, and character pitches in `PITCH` in `toonreel/ai.py` |
 | Music style | `brief()` in `toonreel/music.py` |
 | Title badge, end card, colours, font | `toonreel/kit/kahani.html` |
 | Instagram caption template and hashtags | `caption()`, `TAGS` in `toonreel/__main__.py` |

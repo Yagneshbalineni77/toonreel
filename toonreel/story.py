@@ -9,6 +9,7 @@ import json
 import logging
 import re
 
+from . import ai
 from . import gemini as llm
 
 from . import catalog as C
@@ -217,14 +218,14 @@ def write(prompt: str, secs: int = 65) -> dict:
                      sets=json.dumps(C.sets(), ensure_ascii=False), cast=", ".join(C.cast()),
                      perchers=", ".join(sorted(C.PERCHERS)), swimmers=", ".join(sorted(C.SWIMMERS)),
                      actions=json.dumps(C.ACTIONS, ensure_ascii=False))
-    s = llm.ask_json(p, model=PRO, temperature=0.8, what="story")
+    s = ai.ask_json(p, model=PRO, temperature=0.8, what="story")
     for rnd in range(3):
         errs = check(s)
         if not errs:
             return s
         log.info("  [story] round %d: %d problems — %s", rnd + 1, len(errs), "; ".join(errs[:4]))
         try:
-            s = llm.ask_json(p + "\n\nYOUR DRAFT:\n" + json.dumps(s, ensure_ascii=False) +
+            s = ai.ask_json(p + "\n\nYOUR DRAFT:\n" + json.dumps(s, ensure_ascii=False) +
                              "\n\nIT BREAKS THESE RULES — return the whole story JSON again with every one fixed and "
                              "nothing else changed. Valid JSON only: escape any double quote inside a text.\n- " +
                              "\n- ".join(errs), model=PRO, temperature=0.3 + 0.2 * rnd, what="story-fix")
@@ -267,6 +268,6 @@ Return JSON: {{"ideas": [{{"prompt": "one paragraph: the tale, its characters (f
 
 
 def ideas(n: int, done: list[str]) -> list[str]:
-    r = llm.ask_json(IDEAS.format(n=n, cast=", ".join(C.cast()), sets=", ".join(C.sets()),
+    r = ai.ask_json(IDEAS.format(n=n, cast=", ".join(C.cast()), sets=", ".join(C.sets()),
                                   done="; ".join(done) or "none"), model=PRO, temperature=1.0, what="ideas", expect="ideas")
     return [i["prompt"] if isinstance(i, dict) else str(i) for i in r["ideas"]][:n]
