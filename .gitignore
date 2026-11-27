@@ -1,0 +1,7 @@
+.env
+output/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.ig.mp4
